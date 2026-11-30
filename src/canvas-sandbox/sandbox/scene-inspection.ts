@@ -1,5 +1,5 @@
 import { trace } from '@/shared/debug-trace';
-import { applySceneProjection, SCENE_TRANSITION_MS, SCENE_EASING, type SceneProjectionOptions, type SceneViewportBounds } from '@/shared/scene-projection';
+import { applySceneProjection, SCENE_TRANSITION_MS, SCENE_EASING, SCENE_EASING_REVERSE, type SceneProjectionOptions, type SceneViewportBounds } from '@/shared/scene-projection';
 import { FORCED_VISIBLE, applySceneClips, clearSceneClips, measureSceneClips, scheduleSceneClipRemeasure, sceneClipRule, watchSceneClips } from './scene-clipping';
 
 export interface SceneInspectionOptions extends SceneProjectionOptions {
@@ -174,6 +174,7 @@ ${scope} [data-revyme-spatial-camera] { perspective: none !important; }
 ${scope} [data-revyme-spatial-surface] { visibility: visible !important; backface-visibility: visible !important; opacity: 1 !important; }
 ${scope} [data-node-id]:not(svg [data-node-id]) { translate: 0 0 0; transition: translate ${SCENE_TRANSITION_MS}ms ${SCENE_EASING} !important; }
 ${scope}[data-scene-inspection="isometric"] [data-node-id]:not(svg [data-node-id]) { translate: 0 0 ${gap}px !important; }
+${scope}[data-scene-inspection="2d"] [data-node-id]:not(svg [data-node-id]) { transition-timing-function: ${SCENE_EASING_REVERSE} !important; }
 ${scope}[data-scene-inspection="isometric"] > [data-node-id], ${scope}[data-scene-inspection="isometric"] [data-viewport] { translate: none !important; }
 ${scope}[data-scene-gesture] [data-node-id]:not(svg [data-node-id])${hiddenViewports ? `:not(${hiddenViewports}, ${hiddenViewports} *)` : ''}, ${scope}[data-scene-gesture] > [data-scene-grid] > * { will-change: transform !important; }
 ${options.viewportId ? `${scope} > [data-viewport]:not([data-viewport=${viewport}]), ${scope} > [data-viewport]:not([data-viewport=${viewport}]) * { visibility: hidden !important; }` : ''}

@@ -977,3 +977,257 @@ export function defineSceneClipSpecs(site: string, label: string, pages: string[
     }
   });
 }
+
+// ─── Leaving 3D plays the entry backwards (EXIT-*) ──────────────────────
+// Failure modes, written before the code (Websites
+// research/2026-11-29-3d-exit-reverse/FAILURE-MODES.md): the exit reuses the
+// entry's ease-out instead of its mirror (X1); the layers' fall is not mirrored
+// or not in step (X2); an exit after a long orbit spins the long way, or the
+// re-base to the short way jumps (X3); perspective is dropped mid-exit by a matrix
+// interpolation (X4); the header plane moves on another curve (X5); reduced motion
+// still animates (X7); the 2D state after exit differs from before entry (X8).
+
+const TURN_MS = 320;
+
+/** Records every animation frame in the canvas iframe for `ms`: the plane's rotation angle
+ *  (axis-angle, from its computed matrix; perspective leaves the 3x3 part alone) and a deep
+ *  node's lift. Started before the action, read with `readTurn`. */
+function recordTurn(frame: Frame, ms = 900): Promise<void> {
+  return frame.evaluate((ms) => {
+    const root = document.querySelector<HTMLElement>('[data-content-root]')!;
+    const vp = [...root.querySelectorAll<HTMLElement>(':scope > [data-viewport][data-node-id]')].find((v) => getComputedStyle(v).visibility !== 'hidden')!;
+    const lifted = vp.querySelector<HTMLElement>('[data-node-id] [data-node-id] [data-node-id]') ?? vp.querySelector<HTMLElement>('[data-node-id]');
+    const angle = (t: string) => {
+      if (!t || t === 'none') return 0;
+      const v = t.replace(/^matrix(3d)?\(|\)$/g, '').split(',').map(Number);
+      if (v.length === 6) return Math.abs(Math.atan2(v[1], v[0]) * 180 / Math.PI);
+      const c = Math.max(-1, Math.min(1, (v[0] + v[5] + v[10] - 1) / 2));
+      return Math.acos(c) * 180 / Math.PI;
+    };
+    // rotateX(a) rotateY(b) is the matrix Rx·Ry: in matrix3d's column-major values,
+    // a = atan2(v6, v5) and b = atan2(v8, v0). CSS eases each angle on its own, so these
+    // follow the curve exactly (the axis-angle of the whole turn does not).
+    const pitchYaw = (t: string) => {
+      if (!t || t === 'none') return [0, 0];
+      const v = t.replace(/^matrix(3d)?\(|\)$/g, '').split(',').map(Number);
+      if (v.length !== 16) return [0, 0];
+      return [Math.atan2(v[6], v[5]) * 180 / Math.PI, Math.atan2(v[8], v[0]) * 180 / Math.PI];
+    };
+    const out: Array<{ t: number; angle: number; lift: number; pitch?: number; yaw?: number; set?: string }> = [];
+    (window as unknown as { __turn: typeof out }).__turn = out;
+    const t0 = performance.now();
+    // The transition starts when the plane's transform is written (the projection
+    // flushes styles right then); frames alone cannot show the start of a slow ease-in.
+    let last = root.style.transform;
+    const watch = new MutationObserver(() => {
+      if (root.style.transform !== last) { last = root.style.transform; out.push({ t: performance.now() - t0, angle: NaN, lift: NaN, set: last }); }
+    });
+    watch.observe(root, { attributes: true, attributeFilter: ['style'] });
+    setTimeout(() => watch.disconnect(), ms + 50);
+    // Chrome starts a CSS transition at a later frame than the style change: its startTime
+    // (same clock as performance.now) is where the curve really begins.
+    const started = new WeakSet<Animation>();
+    const step = () => {
+      // The frame's time: computed styles in a frame are sampled at the timeline's time,
+      // which trails performance.now() by however late the callback runs (45 ms here).
+      const t = Number(document.timeline.currentTime) - t0;
+      for (const a of root.getAnimations()) {
+        if ((a as CSSTransition).transitionProperty === 'transform' && a.startTime !== null && !started.has(a)) {
+          started.add(a);
+          out.push({ t: Number(a.startTime) - t0, angle: NaN, lift: NaN, set: 'start' });
+        }
+      }
+      const tr = lifted ? getComputedStyle(lifted).translate.split(' ') : [];
+      const m = getComputedStyle(root).transform;
+      const [pitch, yaw] = pitchYaw(m);
+      out.push({ t, angle: angle(m), pitch, yaw, lift: tr.length === 3 ? parseFloat(tr[2]) : 0 });
+      if (performance.now() - t0 < ms) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }, ms);
+}
+type TurnSample = { t: number; angle: number; lift: number; pitch?: number; yaw?: number; set?: string };
+const readTurn = (frame: Frame) => frame.evaluate(() => (window as unknown as { __turn: TurnSample[] }).__turn);
+
+/** CSS cubic-bezier(x1, y1, x2, y2) as a function of time (0..1), solved by bisection. */
+function cubicBezier(x1: number, y1: number, x2: number, y2: number) {
+  const at = (a: number, b: number, s: number) => 3 * a * s * (1 - s) ** 2 + 3 * b * s ** 2 * (1 - s) + s ** 3;
+  return (x: number) => {
+    if (x <= 0) return 0;
+    if (x >= 1) return 1;
+    let lo = 0, hi = 1;
+    for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (at(x1, x2, mid) < x) lo = mid; else hi = mid; }
+    return at(y1, y2, (lo + hi) / 2);
+  };
+}
+/** The entry's curve (SCENE_EASING), and the same curve played backwards. */
+const easeEntry = cubicBezier(0.22, 1, 0.36, 1);
+const easeExit = (x: number) => 1 - easeEntry(1 - x);
+
+/** Worst gap between measured progress and the expected curve, over the frames of one turn.
+ *  `t0` is when the target was written; frames are compared at their own times. */
+function curveGap(samples: TurnSample[], key: 'yaw' | 'pitch' | 'lift', from: number, to: number, t0: number, curve: (x: number) => number) {
+  let worst = 0, n = 0;
+  for (const s of samples) {
+    const value = s[key];
+    if (s.set !== undefined || value === undefined || Number.isNaN(value)) continue;
+    const x = (s.t - t0) / TURN_MS;
+    if (x <= 0.02 || x >= 0.98) continue;
+    const progress = (value - from) / (to - from);
+    worst = Math.max(worst, Math.abs(progress - curve(x)));
+    n++;
+  }
+  return { worst, n };
+}
+
+async function pressEscapeAndRecord(page: Page, frame: Frame, ms = 900) {
+  await recordTurn(frame, ms);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(ms + 100);
+  return readTurn(frame);
+}
+
+async function clickIsometricAndRecord(page: Page, frame: Frame, ms = 900) {
+  await recordTurn(frame, ms);
+  await page.getByTitle('Isometric view', { exact: true }).click();
+  await page.waitForTimeout(ms + 100);
+  return readTurn(frame);
+}
+
+/** Records every inline `transition` the canvas plane and the host's header plane take. */
+async function watchTransitions(page: Page, frame: Frame): Promise<() => Promise<{ scene: string[]; headers: string[] }>> {
+  const install = (el: HTMLElement | null) => {
+    const seen: string[] = [];
+    if (el) new MutationObserver(() => { const t = el.style.transition; if (t && seen[seen.length - 1] !== t) seen.push(t); }).observe(el, { attributes: true, attributeFilter: ['style'] });
+    return seen;
+  };
+  await frame.evaluate(`window.__seen = (${install.toString()})(document.querySelector('[data-content-root]'))`);
+  await page.evaluate(`window.__seen = (${install.toString()})(document.querySelector('[data-viewport-header-plane]'))`);
+  return async () => ({ scene: await frame.evaluate('window.__seen') as string[], headers: await page.evaluate('window.__seen') as string[] });
+}
+
+/** The plane's and header plane's inline styles: they must be the same before entry and after exit. */
+async function planeStyles(page: Page, frame: Frame) {
+  const scene = await frame.evaluate(() => { const r = document.querySelector<HTMLElement>('[data-content-root]')!; return { transform: r.style.transform, transition: r.style.transition, origin: r.style.transformOrigin }; });
+  const headers = await page.evaluate(() => { const p = document.querySelector<HTMLElement>('[data-viewport-header-plane]'); return p ? { transform: p.style.transform, transition: p.style.transition, origin: p.style.transformOrigin } : null; });
+  return { scene, headers };
+}
+
+/** Defines the "leaving 3D retraces entering" checks for one disk site. */
+export function defineSceneExitSpecs(site: string, label: string): void {
+  test.describe(`Leaving 3D plays the entry backwards on ${label}`, () => {
+    let restore: () => void = () => {};
+    test.beforeAll(() => { restore = preserveSiteState(site); });
+    test.afterAll(() => restore());
+
+    test(`EXIT-001 ${label}: the turn and the layers' fall mirror the entry in time, and 2D is as before`, { tag: ['@p1', '@scene'] }, async ({ page, editor }, info) => {
+      const frame = await openSite(page, editor, site);
+      const before = await planeStyles(page, frame);
+      const entry = await clickIsometricAndRecord(page, frame);
+      await expect(contentRoot(editor)).toHaveAttribute('data-scene-inspection', 'isometric');
+      const turned = entry[entry.length - 1].angle, lifted = entry[entry.length - 1].lift;
+      const transitions = await watchTransitions(page, frame);
+      const exit = await pressEscapeAndRecord(page, frame);
+      const seen = await transitions();
+      await expect(contentRoot(editor)).not.toHaveAttribute('data-scene-inspection');
+      await editor.settled();
+      const after = await planeStyles(page, frame);
+      // Where each turn starts: the transition's own start time, after its target was written.
+      const frames = (rec: TurnSample[]) => rec.filter((s) => s.set === undefined);
+      const startAfter = (rec: TurnSample[], written: RegExp) => {
+        const w = rec.find((s) => s.set && written.test(s.set));
+        return rec.find((s) => s.set === 'start' && w && s.t >= w.t - 20 && s.t <= w.t + 300)?.t ?? NaN;
+      };
+      const entryStart = startAfter(entry, /rotateX\((?!0deg)/);
+      const exitStart = startAfter(exit, /rotateX\(0deg\)/);
+      const yaw3d = frames(entry)[frames(entry).length - 1].yaw ?? 0;
+      const g = {
+        entryTurn: curveGap(entry, 'yaw', 0, yaw3d, entryStart, easeEntry),
+        exitTurn: curveGap(exit, 'yaw', yaw3d, 0, exitStart, easeExit),
+        exitTurnOnEntryCurve: curveGap(exit, 'yaw', yaw3d, 0, exitStart, easeEntry),
+        exitPitch: curveGap(exit, 'pitch', frames(entry)[frames(entry).length - 1].pitch ?? 0, 0, exitStart, easeExit),
+        entryLift: curveGap(entry, 'lift', 0, lifted, entryStart, easeEntry),
+        exitLift: curveGap(exit, 'lift', lifted, 0, exitStart, easeExit),
+      };
+      fs.writeFileSync(info.outputPath(`${site}-exit-001.json`), JSON.stringify({ site, turned, lifted, entryStart, exitStart, gaps: g, seen, before, after, entry, exit }, null, 2));
+      // X5: the header plane goes back on the same curve as the canvas plane.
+      const reversed = (list: string[]) => list.find((t) => /0\.64,\s*0,\s*0\.78,\s*0/.test(t));
+      expect(reversed(seen.scene), 'X1: the canvas plane goes back on the reversed curve').toBeTruthy();
+      expect(reversed(seen.headers), 'X5: the header plane goes back on the same curve').toBe(reversed(seen.scene));
+      // X1/X6: every frame of the exit sits on the entry's curve played backwards, and every
+      // frame of the entry on its own curve. The exit's frames would miss the backwards curve
+      // badly if the exit used the entry's ease-out.
+      const tol = 0.12;
+      expect(g.exitTurn.n, 'enough exit frames to judge the curve').toBeGreaterThanOrEqual(3);
+      expect(g.exitTurn.worst, 'X1: the exit turn follows the entry curve backwards').toBeLessThan(tol);
+      expect(g.exitPitch.worst, 'X1: ...on both axes').toBeLessThan(tol);
+      expect(g.entryTurn.worst, 'X6: the entry turn still follows its ease-out').toBeLessThan(tol);
+      expect(g.exitTurnOnEntryCurve.worst, 'X1: ...and is not the entry curve itself').toBeGreaterThan(0.3);
+      // X2: the layers fall on the same backwards curve.
+      expect(g.exitLift.worst, 'X2: the layers fall on the entry curve backwards').toBeLessThan(tol);
+      expect(g.entryLift.worst, 'X6: the layers still rise on the ease-out').toBeLessThan(tol);
+      // X8: 2D is as it was.
+      expect(after, 'X8: the plane and header plane styles are back to their pre-entry values').toEqual(before);
+    });
+
+    test(`EXIT-002 ${label}: after a long orbit the way back is the short way, with no jump`, { tag: ['@p1', '@scene'] }, async ({ page, editor }, info) => {
+      const frame = await openSite(page, editor, site);
+      await enter3d(page, editor);
+      // About 100 x 8 px of drag: some 320 degrees of yaw, past 180 either way.
+      const orbit = await startOrbit(page, 100);
+      await orbit.release();
+      await settleTransitions(editor);
+      await page.waitForTimeout(REST_MS);
+      const inline = await frame.evaluate(() => document.querySelector<HTMLElement>('[data-content-root]')!.style.transform);
+      const exit = await pressEscapeAndRecord(page, frame);
+      await page.screenshot({ path: info.outputPath(`${site}-exit-002-after.png`) });
+      // Frames only: the style markers in the record carry no angle (NaN compares false).
+      const frames = exit.filter((s) => s.set === undefined);
+      const start = frames[0].angle;
+      // Axis-angle never exceeds 180; on the long way it would climb before falling.
+      const rises = frames.slice(1).filter((s, i) => s.angle > frames[i].angle + 1).map((s) => s.t);
+      fs.writeFileSync(info.outputPath(`${site}-exit-002.json`), JSON.stringify({ site, inline, start, rises, exit }, null, 2));
+      expect(/rotateY\((-?\d+(\.\d+)?)deg\)/.exec(inline) && Math.abs(parseFloat(/rotateY\((-?[\d.]+)deg\)/.exec(inline)![1])) > 180, 'the orbit went past 180 degrees').toBe(true);
+      expect(rises, 'X3: the angle only falls on the way back (short way)').toEqual([]);
+      expect(frames[frames.length - 1].angle, 'X3: flat at the end').toBeLessThan(0.5);
+    });
+
+    test(`EXIT-003 ${label}: with perspective on, the exit keeps its functions and its pivot, and leaves no perspective behind`, { tag: ['@p1', '@scene'] }, async ({ page, editor }, info) => {
+      const frame = await openSite(page, editor, site);
+      const before = await planeStyles(page, frame);
+      await enter3d(page, editor);
+      await page.locator('select').filter({ has: page.locator('option[value="perspective"]') }).selectOption('perspective');
+      await expect.poll(() => frame.evaluate(() => document.querySelector<HTMLElement>('[data-content-root]')!.style.transform)).toContain('perspective(');
+      await settleTransitions(editor);
+      await page.waitForTimeout(REST_MS);
+      const centre = await canvasCentre(page);
+      const pivot = (await pivots(page, frame)).scene;
+      await addProbe(frame, 'exit-pivot', pivot);
+      const at3d = await probeAt(frame, 'exit-pivot');
+      await recordTurn(frame);
+      await page.keyboard.press('Escape');
+      await expect.poll(() => frame.evaluate(() => document.querySelector<HTMLElement>('[data-content-root]')!.style.transform)).toContain('rotateX(0deg)');
+      const target = await frame.evaluate(() => document.querySelector<HTMLElement>('[data-content-root]')!.style.transform);
+      const path = await sampleProbe(page, frame, 'exit-pivot', 500);
+      await page.waitForTimeout(500);
+      const exit = await readTurn(frame);
+      await removeProbes(frame);
+      await editor.settled();
+      const after = await planeStyles(page, frame);
+      fs.writeFileSync(info.outputPath(`${site}-exit-003.json`), JSON.stringify({ site, centre, pivot, target, drift: drift(path, at3d), before, after, exit }, null, 2));
+      expect(target, 'X4: the exit target keeps the perspective function, so each rotation interpolates').toMatch(/^perspective\(\d+(\.\d+)?px\) rotateX\(0deg\) rotateY\(0deg\)/);
+      expect(drift(path, at3d), 'X4/X5: the pivot stays put through the exit').toBeLessThan(DRIFT_PX);
+      expect(after.scene.transform, 'X4/X8: no perspective is left after the exit').toBe(before.scene.transform);
+    });
+
+    test(`EXIT-004 ${label}: with reduced motion both ways are instant`, { tag: ['@p1', '@scene'] }, async ({ page, editor }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      const frame = await openSite(page, editor, site);
+      const entry = await clickIsometricAndRecord(page, frame, 600);
+      const exit = await pressEscapeAndRecord(page, frame, 600);
+      const moving = (rec: typeof entry) => rec.filter((s, i) => i > 0 && Math.abs(s.angle - rec[i - 1].angle) > 0.5).length;
+      expect(moving(entry), 'X7: the entry turns in one frame').toBeLessThanOrEqual(1);
+      expect(moving(exit), 'X7: the exit turns in one frame').toBeLessThanOrEqual(1);
+    });
+  });
+}
