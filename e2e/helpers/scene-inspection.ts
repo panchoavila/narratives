@@ -345,7 +345,9 @@ async function sceneAtPage(frame: Frame, p: Point): Promise<Point> {
 async function panSceneTo(page: Page, frame: Frame, target: Point): Promise<void> {
   const centre = await canvasCentre(page);
   await page.mouse.move(centre.x, centre.y);
-  for (let i = 0; i < 12; i++) {
+  // Up to 30 wheel steps: under a loaded full run a step can move less than asked, and 12
+  // was not always enough to cross 1.2 screens (ENTRY-003 on Thayér, 2026-11-29).
+  for (let i = 0; i < 30; i++) {
     const m = await sceneMapping(frame);
     const dx = m.ox + target.x * m.s - centre.x, dy = m.oy + target.y * m.s - centre.y;
     if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
