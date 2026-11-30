@@ -204,6 +204,9 @@ function observeSceneViewport(): void {
   notifyBounds();
 }
 let sceneInspectionRequest = 0;
+/** Leaving 3D: `sceneInspection` stays enabled until the turn back settles (culling and
+ *  measures stay deferred), but a render in that window must not turn 3D back on. */
+let sceneLeaving = false;
 
 /** Camera transform is outside the common 3D plane; pan/zoom remain native. */
 function applyCameraTransform(x: number, y: number, scale: number): void {
@@ -252,6 +255,7 @@ const api: SandboxApi = {
   async setSceneInspection(options): Promise<boolean> {
     if (!contentRoot) return false;
     const request = ++sceneInspectionRequest;
+    sceneLeaving = !options.enabled;
     // Keep culling and measuring suspended through the transition back to 2D.
     if (options.enabled) {
       sceneInspection = options;
@@ -260,6 +264,7 @@ const api: SandboxApi = {
     }
     await applySceneInspection(contentRoot, options);
     if (request !== sceneInspectionRequest) return true;
+    sceneLeaving = false;
     sceneInspection = options;
     // No full remeasure on camera or selection changes in 3D: the 2D overlays it
     // feeds are hidden, and every node would be measured through the rotation
@@ -434,7 +439,7 @@ const api: SandboxApi = {
         input.distrustPatchKeys,
       );
       trace.action('canvas-sandbox:render-done', { children: contentRoot.children.length });
-      if (sceneInspection.enabled) {
+      if (sceneInspection.enabled && !sceneLeaving) {
         void applySceneInspection(contentRoot, sceneInspection, true);
         observeSceneViewport();
       }

@@ -45,8 +45,10 @@ export function sceneTransform(options: SceneProjectionOptions): string {
   return `${options.perspective ? `perspective(${Math.max(600, options.distance ?? 1600)}px) ` : ''}rotateX(${o.pitch}deg) rotateY(${o.yaw}deg)${o.roll ? ` rotateZ(${o.roll}deg)` : ''}`;
 }
 
-/** An angle's equivalent in (-180, 180]. */
+/** An angle's equivalent in (-180, 180]. An angle already there is returned as is:
+ *  the modulo arithmetic would move it by an ulp and look like a change. */
 export function wrapSceneAngle(a: number): number {
+  if (a > -180 && a <= 180) return a;
   const w = (((a + 180) % 360) + 360) % 360 - 180;
   return w === -180 ? 180 : w;
 }
@@ -69,7 +71,10 @@ export function applySceneProjection(plane: HTMLElement, options: SceneProjectio
   const leaving = !options.enabled && !!state?.enabled && !!state.turned;
   const target = leaving ? flatLike(state!.turned!) : sceneTransform(options);
   const signature = `${target}:${origin.x}:${origin.y}`;
-  if (state?.signature === signature) return state.settled;
+  // The same target in the same direction is already on its way. Leaving from a turn
+  // whose transform equals the flat one (Front view) is a different request: it must
+  // still restore the plane.
+  if (state?.signature === signature && state.enabled === options.enabled) return state.settled;
   if (!state) {
     state = { original: properties.map(key => [key, plane.style.getPropertyValue(key), plane.style.getPropertyPriority(key)]), enabled: false, origin, settled: Promise.resolve() };
     planes.set(plane, state);
@@ -87,10 +92,17 @@ export function applySceneProjection(plane: HTMLElement, options: SceneProjectio
     const turned = state.turned!, o = turned.orientation;
     const wrapped: SceneOrientation = { pitch: wrapSceneAngle(o.pitch), yaw: wrapSceneAngle(o.yaw), ...(o.roll ? { roll: wrapSceneAngle(o.roll) } : {}) };
     if (wrapped.pitch !== o.pitch || wrapped.yaw !== o.yaw || (wrapped.roll ?? 0) !== (o.roll ?? 0)) {
+      // Mid-flight (an axis view or a perspective toggle still turning), the turned pose
+      // is not what shows: hold the plane where it is instead, as a matrix.
+      const inFlight = typeof plane.getAnimations === 'function'
+        && plane.getAnimations().some(a => (a as CSSTransition).transitionProperty === 'transform' && a.playState === 'running');
+      const now = inFlight ? win.getComputedStyle(plane).transform : '';
       plane.style.transition = 'none';
-      plane.style.transform = sceneTransform({ enabled: true, orientation: wrapped, perspective: turned.perspective, distance: turned.distance });
+      plane.style.transform = inFlight && now && now !== 'none'
+        ? now
+        : sceneTransform({ enabled: true, orientation: wrapped, perspective: turned.perspective, distance: turned.distance });
       plane.getBoundingClientRect();
-      trace.action('scene-projection:rebased', { from: o, to: wrapped });
+      trace.action('scene-projection:rebased', { from: o, to: wrapped, inFlight });
     }
   } else if (options.enabled) {
     state.turned = { orientation: options.orientation ?? { pitch: SCENE_PITCH, yaw: SCENE_YAW }, perspective: !!options.perspective, distance: options.distance };

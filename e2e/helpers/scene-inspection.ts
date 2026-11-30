@@ -1013,7 +1013,9 @@ function recordTurn(frame: Frame, ms = 900): Promise<void> {
       if (v.length !== 16) return [0, 0];
       return [Math.atan2(v[6], v[5]) * 180 / Math.PI, Math.atan2(v[8], v[0]) * 180 / Math.PI];
     };
-    const out: Array<{ t: number; angle: number; lift: number; pitch?: number; yaw?: number; set?: string }> = [];
+    const out: Array<{ t: number; angle: number; lift: number; pitch?: number; yaw?: number; node?: number[]; probe?: number[]; set?: string }> = [];
+    const probe = document.querySelector<HTMLElement>('[data-e2e-probe]');
+    const box = (el: Element | null) => { if (!el) return undefined; const r = el.getBoundingClientRect(); return [r.x, r.y]; };
     (window as unknown as { __turn: typeof out }).__turn = out;
     const t0 = performance.now();
     // The transition starts when the plane's transform is written (the projection
@@ -1040,13 +1042,23 @@ function recordTurn(frame: Frame, ms = 900): Promise<void> {
       const tr = lifted ? getComputedStyle(lifted).translate.split(' ') : [];
       const m = getComputedStyle(root).transform;
       const [pitch, yaw] = pitchYaw(m);
-      out.push({ t, angle: angle(m), pitch, yaw, lift: tr.length === 3 ? parseFloat(tr[2]) : 0 });
+      out.push({ t, angle: angle(m), pitch, yaw, lift: tr.length === 3 ? parseFloat(tr[2]) : 0, node: box(lifted), probe: box(probe) });
       if (performance.now() - t0 < ms) requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
   }, ms);
 }
-type TurnSample = { t: number; angle: number; lift: number; pitch?: number; yaw?: number; set?: string };
+type TurnSample = { t: number; angle: number; lift: number; pitch?: number; yaw?: number; node?: number[]; probe?: number[]; set?: string };
+/** The frames on either side of the first style write in a record (a re-base or the exit target). */
+function aroundFirstWrite(rec: TurnSample[]) {
+  const w = rec.find((s) => s.set !== undefined && s.set !== 'start');
+  const frames = rec.filter((s) => s.set === undefined);
+  if (!w) return null;
+  const before = [...frames].reverse().find((s) => s.t < w.t);
+  const after = frames.find((s) => s.t >= w.t);
+  return before && after ? { before, after } : null;
+}
+const step = (a?: number[], b?: number[]) => (a && b ? Math.hypot(a[0] - b[0], a[1] - b[1]) : NaN);
 const readTurn = (frame: Frame) => frame.evaluate(() => (window as unknown as { __turn: TurnSample[] }).__turn);
 
 /** CSS cubic-bezier(x1, y1, x2, y2) as a function of time (0..1), solved by bisection. */
@@ -1163,6 +1175,10 @@ export function defineSceneExitSpecs(site: string, label: string): void {
       expect(g.exitPitch.worst, 'X1: ...on both axes').toBeLessThan(tol);
       expect(g.entryTurn.worst, 'X6: the entry turn still follows its ease-out').toBeLessThan(tol);
       expect(g.exitTurnOnEntryCurve.worst, 'X1: ...and is not the entry curve itself').toBeGreaterThan(0.3);
+      // The 2D restore comes when the transition ends, not on a timer from the call (which
+      // cut the reversed curve's fast end).
+      const restoredAt = exit.find((s) => s.set !== undefined && s.set !== 'start' && !/rotateX\(/.test(s.set))?.t ?? NaN;
+      expect(restoredAt - exitStart, 'the plane is restored only once its turn has ended').toBeGreaterThanOrEqual(TURN_MS - 10);
       // X2: the layers fall on the same backwards curve.
       expect(g.exitLift.worst, 'X2: the layers fall on the entry curve backwards').toBeLessThan(tol);
       expect(g.entryLift.worst, 'X6: the layers still rise on the ease-out').toBeLessThan(tol);
@@ -1179,14 +1195,23 @@ export function defineSceneExitSpecs(site: string, label: string): void {
       await settleTransitions(editor);
       await page.waitForTimeout(REST_MS);
       const inline = await frame.evaluate(() => document.querySelector<HTMLElement>('[data-content-root]')!.style.transform);
+      await addProbe(frame, 'rebase', (await pivots(page, frame)).scene);
       const exit = await pressEscapeAndRecord(page, frame);
+      await removeProbes(frame);
+      // X3: the re-base to the short way is the same picture. Around the first write the
+      // reversed curve has barely moved, so any jump there is the re-base's.
+      const around = aroundFirstWrite(exit);
       await page.screenshot({ path: info.outputPath(`${site}-exit-002-after.png`) });
       // Frames only: the style markers in the record carry no angle (NaN compares false).
       const frames = exit.filter((s) => s.set === undefined);
       const start = frames[0].angle;
       // Axis-angle never exceeds 180; on the long way it would climb before falling.
       const rises = frames.slice(1).filter((s, i) => s.angle > frames[i].angle + 1).map((s) => s.t);
-      fs.writeFileSync(info.outputPath(`${site}-exit-002.json`), JSON.stringify({ site, inline, start, rises, exit }, null, 2));
+      const jump = around ? { node: step(around.before.node, around.after.node), probe: step(around.before.probe, around.after.probe) } : null;
+      fs.writeFileSync(info.outputPath(`${site}-exit-002.json`), JSON.stringify({ site, inline, start, rises, jump, exit }, null, 2));
+      expect(jump, 'frames on both sides of the re-base').not.toBeNull();
+      expect(jump!.node, 'X3: no jump at the re-base (a deep node)').toBeLessThan(3);
+      expect(jump!.probe, 'X3: no jump at the re-base (the pivot)').toBeLessThan(3);
       expect(/rotateY\((-?\d+(\.\d+)?)deg\)/.exec(inline) && Math.abs(parseFloat(/rotateY\((-?[\d.]+)deg\)/.exec(inline)![1])) > 180, 'the orbit went past 180 degrees').toBe(true);
       expect(rises, 'X3: the angle only falls on the way back (short way)').toEqual([]);
       expect(frames[frames.length - 1].angle, 'X3: flat at the end').toBeLessThan(0.5);
@@ -1200,6 +1225,12 @@ export function defineSceneExitSpecs(site: string, label: string): void {
       await expect.poll(() => frame.evaluate(() => document.querySelector<HTMLElement>('[data-content-root]')!.style.transform)).toContain('perspective(');
       await settleTransitions(editor);
       await page.waitForTimeout(REST_MS);
+      // Past 180 degrees too, so the exit re-bases with perspective on.
+      const orbit = await startOrbit(page, 100);
+      await orbit.release();
+      await settleTransitions(editor);
+      await page.waitForTimeout(REST_MS);
+      const turnedInline = await frame.evaluate(() => document.querySelector<HTMLElement>('[data-content-root]')!.style.transform);
       const centre = await canvasCentre(page);
       const pivot = (await pivots(page, frame)).scene;
       await addProbe(frame, 'exit-pivot', pivot);
@@ -1214,20 +1245,55 @@ export function defineSceneExitSpecs(site: string, label: string): void {
       await removeProbes(frame);
       await editor.settled();
       const after = await planeStyles(page, frame);
-      fs.writeFileSync(info.outputPath(`${site}-exit-003.json`), JSON.stringify({ site, centre, pivot, target, drift: drift(path, at3d), before, after, exit }, null, 2));
+      const writes = exit.filter((s) => s.set !== undefined && s.set !== 'start').map((s) => s.set!);
+      fs.writeFileSync(info.outputPath(`${site}-exit-003.json`), JSON.stringify({ site, centre, pivot, turnedInline, target, writes, drift: drift(path, at3d), before, after, exit }, null, 2));
+      expect(Math.abs(parseFloat(/rotateY\((-?[\d.]+)deg\)/.exec(turnedInline)?.[1] ?? '0')), 'the orbit went past 180 degrees with perspective on').toBeGreaterThan(180);
+      expect(writes.slice(0, -1).every((w) => w.startsWith('perspective(')), 'X4: every write until the final restore keeps the perspective').toBe(true);
       expect(target, 'X4: the exit target keeps the perspective function, so each rotation interpolates').toMatch(/^perspective\(\d+(\.\d+)?px\) rotateX\(0deg\) rotateY\(0deg\)/);
       expect(drift(path, at3d), 'X4/X5: the pivot stays put through the exit').toBeLessThan(DRIFT_PX);
       expect(after.scene.transform, 'X4/X8: no perspective is left after the exit').toBe(before.scene.transform);
+    });
+
+    test(`EXIT-005 ${label}: leaving from the Front view restores 2D, orthographic and with perspective`, { tag: ['@p1', '@scene'] }, async ({ page, editor }, info) => {
+      const frame = await openSite(page, editor, site);
+      const before = await planeStyles(page, frame);
+      const results: Record<string, unknown> = {};
+      for (const perspective of [false, true]) {
+        await enter3d(page, editor);
+        await page.locator('[data-scene-axis-view="front"]').click();
+        await settleTransitions(editor);
+        if (perspective) {
+          await page.getByRole('button', { name: 'Toggle perspective' }).click();
+          await expect.poll(() => frame.evaluate(() => document.querySelector<HTMLElement>('[data-content-root]')!.style.transform)).toContain('perspective(');
+          await settleTransitions(editor);
+        }
+        await page.waitForTimeout(REST_MS);
+        await exit3d(page, editor);
+        await page.waitForTimeout(REST_MS);
+        const after = await planeStyles(page, frame);
+        results[perspective ? 'perspective' : 'orthographic'] = after;
+        expect(after, `the plane and header plane are back to 2D after leaving Front (${perspective ? 'perspective' : 'orthographic'})`).toEqual(before);
+      }
+      fs.writeFileSync(info.outputPath(`${site}-exit-005.json`), JSON.stringify({ site, before, results }, null, 2));
     });
 
     test(`EXIT-004 ${label}: with reduced motion both ways are instant`, { tag: ['@p1', '@scene'] }, async ({ page, editor }) => {
       await page.emulateMedia({ reducedMotion: 'reduce' });
       const frame = await openSite(page, editor, site);
       const entry = await clickIsometricAndRecord(page, frame, 600);
+      await expect(contentRoot(editor)).toHaveAttribute('data-scene-inspection', 'isometric');
       const exit = await pressEscapeAndRecord(page, frame, 600);
-      const moving = (rec: typeof entry) => rec.filter((s, i) => i > 0 && Math.abs(s.angle - rec[i - 1].angle) > 0.5).length;
-      expect(moving(entry), 'X7: the entry turns in one frame').toBeLessThanOrEqual(1);
-      expect(moving(exit), 'X7: the exit turns in one frame').toBeLessThanOrEqual(1);
+      await expect(contentRoot(editor)).not.toHaveAttribute('data-scene-inspection');
+      // Frames only (style markers carry no angle). Instant means no frame ever shows a
+      // turn in between: every frame is flat or fully turned. (The exit can land before
+      // the first recorded frame, so the number of steps is not the measure.)
+      const frames = (rec: TurnSample[]) => rec.filter((s) => s.set === undefined);
+      const turned = frames(entry)[frames(entry).length - 1].angle;
+      const between = (rec: TurnSample[]) => frames(rec).filter((s) => s.angle > 0.5 && s.angle < turned - 0.5).map((s) => Math.round(s.angle));
+      expect(turned, 'the entry did turn').toBeGreaterThan(30);
+      expect(frames(exit)[frames(exit).length - 1].angle, 'the exit did flatten').toBeLessThan(0.5);
+      expect(between(entry), 'X7: no entry frame is half-turned').toEqual([]);
+      expect(between(exit), 'X7: no exit frame is half-turned').toEqual([]);
     });
   });
 }
