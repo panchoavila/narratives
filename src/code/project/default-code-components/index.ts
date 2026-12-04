@@ -149,6 +149,7 @@ export { CONFETTI_COMPONENT } from './Confetti';
 export { PIXEL_REVELATION_COMPONENT } from './PixelRevelation';
 
 export { DITHER_COMPONENT } from './Dither';
+export { MATERIAL_COMPONENT } from './Material';
 
 export { READING_TIME_COMPONENT } from './ReadingTime';
 

@@ -145,6 +145,7 @@ export function buildAutoImports(body) {
   if (/\bRevymeConfetti\b/.test(body)) revymeRuntime.push('RevymeConfetti');
   if (/\bRevymePixelRevelation\b/.test(body)) revymeRuntime.push('RevymePixelRevelation');
   if (/\bRevymeDither\b/.test(body)) revymeRuntime.push('RevymeDither');
+  if (/\bRevymeMaterial\b/.test(body)) revymeRuntime.push('RevymeMaterial');
   if (/\bRevymeReadingTime\b/.test(body)) revymeRuntime.push('RevymeReadingTime');
   if (/\bRevymeDateText\b/.test(body)) revymeRuntime.push('RevymeDateText');
   if (/\bRevymeShareButton\b/.test(body)) revymeRuntime.push('RevymeShareButton');

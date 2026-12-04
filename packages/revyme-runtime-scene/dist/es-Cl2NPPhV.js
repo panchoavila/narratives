@@ -1,6 +1,6 @@
-import { t as require_export_contract } from "./export-contract-CCyoXMi2.js";
-import { t as __commonJSMin } from "./engine-Dh17fLd0.js";
-//#region ../../node_modules/hyphen/patterns/es.js
+import { t as require_export_contract } from "./export-contract-Caf0WFnx.js";
+import { t as __commonJSMin } from "./engine-NzdDA5A6.js";
+//#region ../../../Narratives-book3d/node_modules/hyphen/patterns/es.js
 var require_es$1 = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	(function(root, exports$1) {
 		if (typeof define === "function" && define.amd) define([], function() {
@@ -7177,7 +7177,7 @@ var require_es$1 = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	]);
 }));
 //#endregion
-//#region ../../node_modules/hyphen/es/index.js
+//#region ../../../Narratives-book3d/node_modules/hyphen/es/index.js
 var require_es = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	module.exports = require_export_contract()(require_es$1());
 }));

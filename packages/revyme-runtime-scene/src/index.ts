@@ -89,6 +89,7 @@ export { RevymeConfetti, type ConfettiProps } from './celebration';
 export { RevymePixelRevelation, type PixelRevelationProps } from './image-effects';
 
 export { RevymeDither, type DitherProps } from './image-effects';
+export { RevymeMaterial, type MaterialProps } from './material';
 
 export { RevymeReadingTime, type ReadingTimeProps } from './article-widgets';
 

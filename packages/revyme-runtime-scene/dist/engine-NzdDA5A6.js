@@ -22,7 +22,7 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
 	enumerable: true
 }) : target, mod));
 //#endregion
-//#region ../../node_modules/@chenglou/pretext/dist/generated/engine-break-data.js
+//#region ../../../Narratives-book3d/node_modules/@chenglou/pretext/dist/generated/engine-break-data.js
 var classMaps = {
 	"chromium/line_normal": [0, 182],
 	"chromium/line_normal_cj": [1, 182],
@@ -1636,7 +1636,7 @@ function getWebKitBreakBetweenItems(previous, next, keepAll, language) {
 	return nextBreakablePosition(pairs, f, 0) === 0;
 }
 //#endregion
-//#region ../../node_modules/@chenglou/pretext/dist/graphemes.js
+//#region ../../../Narratives-book3d/node_modules/@chenglou/pretext/dist/graphemes.js
 var CLUSTER_END = 128;
 function parseGraphemeRules(table) {
 	const rules = getBreakRules(table === "gecko/char" ? "chromium/char" : table);
@@ -1693,7 +1693,7 @@ function findGraphemeEnds(table, text, start, end, ends) {
 	return count;
 }
 //#endregion
-//#region ../../node_modules/@chenglou/pretext/dist/gecko-line-breaks.js
+//#region ../../../Narratives-book3d/node_modules/@chenglou/pretext/dist/gecko-line-breaks.js
 var CH_SHY = 173;
 var isSurrogatePair = (a, b) => (a & 64512) === 55296 && (b & 64512) === 56320;
 var combine = (a, b) => 65536 + (a - 55296 << 10) + (b - 56320);
@@ -3069,7 +3069,7 @@ var webkitGenericFamilies = {
 	]
 };
 //#endregion
-//#region ../../node_modules/@chenglou/pretext/dist/measurement.js
+//#region ../../../Narratives-book3d/node_modules/@chenglou/pretext/dist/measurement.js
 var measureState = null;
 var cachedEngineProfile = null;
 var MAX_PREFIX_FIT_GRAPHEMES = 96;
@@ -3675,7 +3675,7 @@ function clearMeasurementCaches() {
 	measureState.segments = 0;
 }
 //#endregion
-//#region ../../node_modules/@chenglou/pretext/dist/han-kerning.js
+//#region ../../../Narratives-book3d/node_modules/@chenglou/pretext/dist/han-kerning.js
 var OTHER = 0;
 var OPEN = 1;
 var CLOSE = 2;
@@ -3865,7 +3865,7 @@ function getHanKerningTrims(measurement, analysis, from, to) {
 	return out;
 }
 //#endregion
-//#region ../../node_modules/@chenglou/pretext/dist/prepare.js
+//#region ../../../Narratives-book3d/node_modules/@chenglou/pretext/dist/prepare.js
 function countRenderedSpacingGraphemes(text, kind, graphemeTable) {
 	return kind === 2 ? 0 : findGraphemeEnds(graphemeTable, text, 0, text.length, null);
 }
@@ -4272,7 +4272,7 @@ function addIdeographicSpaceHangs(trims, analysis, measurement, letterSpacing, h
 	return trims;
 }
 //#endregion
-//#region ../../node_modules/@chenglou/pretext/dist/line-break.js
+//#region ../../../Narratives-book3d/node_modules/@chenglou/pretext/dist/line-break.js
 var BREAK_AFTER_KINDS = 62;
 function breaksAfterKind(kind) {
 	return (1 << kind & BREAK_AFTER_KINDS) !== 0;
@@ -4802,7 +4802,7 @@ function stepPreparedLineGeometryFromStart(prepared, cursor, maxWidth) {
 	return walkPreparedComplexLines(prepared, cursor, maxWidth, void 0, null, true);
 }
 //#endregion
-//#region ../../node_modules/@chenglou/pretext/dist/line-text.js
+//#region ../../../Narratives-book3d/node_modules/@chenglou/pretext/dist/line-text.js
 var graphemeEndCaches = /* @__PURE__ */ new WeakMap();
 function getGraphemeEnds(prepared, segmentIndex) {
 	let cache = graphemeEndCaches.get(prepared);
@@ -4841,7 +4841,7 @@ function buildLineTextFromRange(prepared, startSegmentIndex, startGraphemeIndex,
 	return isDiscretionaryLineEnd(prepared.segmentFlags, prepared.widths.length, endSegmentIndex, endGraphemeIndex) ? text + "-" : text;
 }
 //#endregion
-//#region ../../node_modules/@chenglou/pretext/dist/layout.js
+//#region ../../../Narratives-book3d/node_modules/@chenglou/pretext/dist/layout.js
 function prepareInternal(text, font, includeSegments, options) {
 	const wordBreak = options?.wordBreak ?? "normal";
 	const engineProfile = getEngineProfile();
@@ -4876,7 +4876,7 @@ function setLocale(locale) {
 	clearCache();
 }
 //#endregion
-//#region ../../node_modules/@chenglou/pretext/dist/rich-inline.js
+//#region ../../../Narratives-book3d/node_modules/@chenglou/pretext/dist/rich-inline.js
 var PRESERVED_WHITE_SPACE = 48;
 var RICH_INLINE_START_CURSOR = {
 	itemIndex: 0,
@@ -6055,13 +6055,13 @@ async function loadHyphenator(locale) {
 	let pack;
 	switch (language) {
 		case "en":
-			pack = await import("./en-us-Dp5d_ltc.js").then((m) => /* @__PURE__ */ __toESM(m.default, 1));
+			pack = await import("./en-us-D6oWooqV.js").then((m) => /* @__PURE__ */ __toESM(m.default, 1));
 			break;
 		case "es":
-			pack = await import("./es-5rKk51pU.js").then((m) => /* @__PURE__ */ __toESM(m.default, 1));
+			pack = await import("./es-Cl2NPPhV.js").then((m) => /* @__PURE__ */ __toESM(m.default, 1));
 			break;
 		case "fr":
-			pack = await import("./fr-CyyklycD.js").then((m) => /* @__PURE__ */ __toESM(m.default, 1));
+			pack = await import("./fr-ClY0j9yj.js").then((m) => /* @__PURE__ */ __toESM(m.default, 1));
 			break;
 		default: return null;
 	}
@@ -7481,29 +7481,36 @@ function ruleInfo(spec, block) {
 		scale: 1,
 		leading: body.leading
 	};
-	const rule = spec.roles[block.role];
-	if (rule !== void 0) return {
+	const roleRule = spec.roles[block.role];
+	const fallback = {
+		style: defaultStyle,
+		fit: { kind: "none" },
+		place: {
+			column: "anchor",
+			span: 1,
+			vertical: "anchor",
+			clearance: 1
+		},
+		height: block.kind === "text-object" ? { kind: "text" } : {
+			kind: "aspect",
+			ratio: 1.5
+		}
+	};
+	const own = block.kind === "media-object" ? block.rule : void 0;
+	const base = roleRule ?? fallback;
+	const rule = own !== void 0 && Object.keys(own).length > 0 ? normaliseRule({
+		...base,
+		...own
+	}) : base;
+	if (roleRule === void 0 && own === void 0) return {
+		rule: fallback,
+		style: defaultStyle,
+		inFlow: true
+	};
+	return {
 		rule,
 		style: rule.style ?? defaultStyle,
 		inFlow: rule.place.vertical === "anchor" && rule.place.column === "anchor"
-	};
-	return {
-		rule: {
-			style: defaultStyle,
-			fit: { kind: "none" },
-			place: {
-				column: "anchor",
-				span: 1,
-				vertical: "anchor",
-				clearance: 1
-			},
-			height: block.kind === "text-object" ? { kind: "text" } : {
-				kind: "aspect",
-				ratio: 1.5
-			}
-		},
-		style: defaultStyle,
-		inFlow: true
 	};
 }
 /** Fits are memoised per object, width and height for one layout call, so a page restart never fits

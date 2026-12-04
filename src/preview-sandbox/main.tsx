@@ -21,6 +21,7 @@ import { RevymeArticleTOC } from '../../packages/revyme-runtime-scene/src/articl
 import { RevymeShareButton } from '../../packages/revyme-runtime-scene/src/article-widgets';
 import { RevymeDateText } from '../../packages/revyme-runtime-scene/src/article-widgets';
 import { RevymeReadingTime } from '../../packages/revyme-runtime-scene/src/article-widgets';
+import { RevymeMaterial } from '../../packages/revyme-runtime-scene/src/material';
 import { RevymeDither } from '../../packages/revyme-runtime-scene/src/image-effects';
 import { RevymePixelRevelation } from '../../packages/revyme-runtime-scene/src/image-effects';
 import { RevymeConfetti } from '../../packages/revyme-runtime-scene/src/celebration';
@@ -304,6 +305,7 @@ const MODULE_MAP: Record<string, any> = {
   RevymeDateText,
   RevymeReadingTime,
   RevymeDither,
+  RevymeMaterial,
   RevymePixelRevelation,
   RevymeConfetti,
     RevymeRichContent,

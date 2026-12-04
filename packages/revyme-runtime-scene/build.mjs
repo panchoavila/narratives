@@ -24,7 +24,9 @@ await pruneDeclarations(root + 'dist');
 await mkdir(root + 'dist/vendor', { recursive: true });
 await copyFile(root + 'src/vendor/liquid-gl.d.ts', root + 'dist/vendor/liquid-gl.d.ts');
 for (const file of await readdir(root + 'dist').catch(() => [])) {
-  if (/^(liquid-gl|nova-warp-renderer)-[\w-]+\.js$/.test(file)) await rm(root + 'dist/' + file);
+  // Every top-level JS file is generated. Material changes the entry's export table,
+  // which also rehashes lazy chunks; retain declarations, not obsolete JS copies.
+  if (file.endsWith('.js')) await rm(root + 'dist/' + file);
 }
 await build({
   configFile: false,

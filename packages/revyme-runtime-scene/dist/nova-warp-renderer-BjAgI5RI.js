@@ -19455,7 +19455,7 @@ if (typeof __THREE_DEVTOOLS__ !== "undefined") __THREE_DEVTOOLS__.dispatchEvent(
 if (typeof window !== "undefined") if (window.__THREE__) warn("WARNING: Multiple instances of Three.js being imported.");
 else window.__THREE__ = "187";
 //#endregion
-//#region ../../node_modules/three/build/three.module.js
+//#region ../../../Narratives-book3d/node_modules/three/build/three.module.js
 /**
 * @license
 * Copyright 2010-2026 Three.js Authors

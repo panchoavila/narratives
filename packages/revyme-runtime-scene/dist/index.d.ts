@@ -38,6 +38,7 @@ export { RevymeHover3D, type Hover3DProps } from './hover-3d';
 export { RevymeConfetti, type ConfettiProps } from './celebration';
 export { RevymePixelRevelation, type PixelRevelationProps } from './image-effects';
 export { RevymeDither, type DitherProps } from './image-effects';
+export { RevymeMaterial, type MaterialProps } from './material';
 export { RevymeReadingTime, type ReadingTimeProps } from './article-widgets';
 export { RevymeDateText, type DateTextProps } from './article-widgets';
 export { RevymeShareButton, type ShareButtonProps } from './article-widgets';

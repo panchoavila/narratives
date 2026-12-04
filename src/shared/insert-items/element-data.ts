@@ -119,6 +119,7 @@ const SHAPE_ITEMS: InsertItem[] = [
 //   - Interaction wrappers (LensBox, MagnetBox, PixelatedHover) — same
 //     slot model, just driven by cursor instead of time.
 const EFFECTS_ITEMS: InsertItem[] = [
+  { id: 'cs-material', name: 'Material', iconKey: 'bgIridescence', gradientColors: ['#062a35', '#67e8f9', '#c084fc'] },
   { id: 'cs-carousel', name: 'Carousel', iconKey: 'effectCarousel', gradientColors: ['#3B82F6', '#2563EB'] },
   { id: 'cs-carousel3D', name: '3D Carousel', iconKey: 'effectCarousel', gradientColors: ['#2563EB', '#8B5CF6'] },
   { id: 'cs-marquee', name: 'Marquee', iconKey: 'effectMarquee', gradientColors: ['#8B5CF6', '#7C3AED'] },

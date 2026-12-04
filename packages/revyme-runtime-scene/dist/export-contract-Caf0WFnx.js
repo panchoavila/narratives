@@ -1,5 +1,5 @@
-import { t as __commonJSMin } from "./engine-Cgne9hz1.js";
-//#region ../../node_modules/hyphen/hyphen.js
+import { t as __commonJSMin } from "./engine-NzdDA5A6.js";
+//#region ../../../Narratives-book3d/node_modules/hyphen/hyphen.js
 var require_hyphen = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	/** Text hyphenation in Javascript.
 	*  Copyright (C) 2026 Yevhen Tiurin (yevhentiurin@gmail.com)
@@ -256,7 +256,7 @@ var require_hyphen = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	});
 }));
 //#endregion
-//#region ../../node_modules/hyphen/export-contract.js
+//#region ../../../Narratives-book3d/node_modules/hyphen/export-contract.js
 var require_export_contract = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	var createHyphenator = require_hyphen();
 	module.exports = function(patterns) {

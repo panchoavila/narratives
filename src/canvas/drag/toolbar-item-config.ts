@@ -763,6 +763,7 @@ const SHADER_TOOLBAR_ITEMS: Record<string, { tag: string; width: number; height:
   'cs-shaderAurora':          { tag: 'AuroraBackground', width: 600, height: 400 },
   'cs-bgSilk': { tag: 'SilkRibbons', width: 600, height: 400 },
   'cs-bgLightPillar': { tag: 'LightPillar', width: 600, height: 400 },
+  'cs-material': { tag: 'Material', width: 400, height: 400 },
   'cs-bgIridescence': { tag: 'IridescentFilm', width: 600, height: 400 },
   'cs-bgGodRays': { tag: 'GodRays', width: 600, height: 400 },
   'cs-bgGrainField': { tag: 'GrainField', width: 600, height: 400 },

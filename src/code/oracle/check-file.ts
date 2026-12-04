@@ -38,6 +38,7 @@ import { checkSvgShapeDialect, checkShapeVariantDForm } from './checks/svg-shape
 import { checkMotionAppearHidden, checkMotionTransformDrift } from './checks/motion-appear';
 import { checkCodeOverrides } from './checks/code-override';
 import { checkTickers } from './checks/ticker';
+import { checkMaterials } from './checks/material';
 import { checkEditorialFlow } from './checks/editorial-flow';
 import { checkPageFlow } from './checks/page-flow';
 import { checkMotionPropsNeedMotionTag } from './checks/motion-tag';
@@ -1321,6 +1322,8 @@ export function checkFile(
   if (!isCodeComponent && code.includes('<RevymeTicker')) {
     checkTickers(ast, v);
   }
+
+  if (!isCodeComponent && code.includes('Material')) checkMaterials(ast, v);
 
   // ── EDITORIAL FLOW — `<EditorialFlow preset>` names a known layout, `data-flow`
   //    is a literal readFlowAttribute accepts, and a flow never sits inside another.

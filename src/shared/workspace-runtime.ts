@@ -38,6 +38,7 @@ export const WORKSPACE_RUNTIME_COMPONENTS = [
   'RevymeDateText',
   'RevymeReadingTime',
   'RevymeDither',
+  'RevymeMaterial',
   'RevymePixelRevelation',
   'RevymeConfetti',
   'RevymeRichContent',
